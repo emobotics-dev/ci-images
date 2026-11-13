@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Builds registry:3000/emobotics/ci-images/esp-ci:vN from .forgejo/docker/esp-ci/Dockerfile and
+# pushes it on `main` or a manual run; a pull request builds without pushing.
+#
+# Tagged by IMAGE_VERSION, never `:latest`: the runners share one podman image store with
+# forcePull=false, so a mutable tag goes stale the moment a runner has pulled it once. A changed
+# Dockerfile is a new IMAGE_VERSION in the same commit; an existing tag is never moved.
+#
+# Runs on the `docker` label with buildah (vfs storage driver): the runners allow no privileged
+# or docker-in-docker containers, so there is no docker daemon to build against.
+name: esp-ci image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .forgejo/docker/esp-ci/**
+      - .forgejo/workflows/build-esp-ci.yml
+  pull_request:
+    paths:
+      - .forgejo/docker/esp-ci/**
+      - .forgejo/workflows/build-esp-ci.yml
+  workflow_dispatch:
+
+env:
+  IMAGE: registry:3000/emobotics/ci-images/esp-ci
+  IMAGE_VERSION: v1
+
+jobs:
+  build-push:
+    name: Build & push esp-ci
+    runs-on: docker
+    container:
+      image: quay.io/buildah/stable
+
+    steps:
+      # No Node in quay.io/buildah/stable, so actions/checkout@v4 cannot run here.
+      - name: Checkout
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Build
+        run: |
+          buildah bud --storage-driver vfs \
+            -t "$IMAGE:$IMAGE_VERSION" \
+            .forgejo/docker/esp-ci
+
+      - name: Log in and push
+        if: github.event_name != 'pull_request'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          # The registry is plain HTTP, so --tls-verify=false on both calls.
+          echo "$REGISTRY_TOKEN" | buildah login --storage-driver vfs --tls-verify=false \
+            -u emobotics --password-stdin registry:3000
+          buildah push --storage-driver vfs --tls-verify=false \
+            "$IMAGE:$IMAGE_VERSION" \
+            "docker://$IMAGE:$IMAGE_VERSION"

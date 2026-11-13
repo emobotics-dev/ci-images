@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Checks a pushed esp-ci image from the inside: what it promises its consumers, each by running
+# it, not by its presence. Run manually once build-esp-ci.yml has pushed the tag (a push of the
+# Dockerfile triggers both at once, and this one would find the old tag or none).
+name: esp-ci check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .forgejo/workflows/check-esp-ci.yml
+
+jobs:
+  check:
+    name: Check esp-ci
+    runs-on: docker
+    container:
+      image: registry:3000/emobotics/ci-images/esp-ci:v1
+    defaults:
+      run:
+        shell: bash
+        working-directory: /tmp
+    steps:
+      - name: Toolchains
+        run: |
+          set -euxo pipefail
+          rustc +esp -vV | tee /dev/stderr | grep -q '^release: 1\.100\.0'
+          rustc +esp -vV | grep -q '^LLVM version: 23\.'
+          rustfmt +esp199 --version | grep -q '^rustfmt 1\.10\.0'
+          rustc +esp --print target-list | grep -qx 'xtensa-esp32s3-none-elf'
+          rustc +esp --print target-list | grep -qx 'riscv32imafc-unknown-none-elf'
+
+      - name: C for both boards with esp-clang, linked by rust-lld
+        run: |
+          set -euxo pipefail
+          printf 'int g(int a) { return a + 1; }\nint f(int a) { return g(a) * 3; }\n' > t.c
+          CLANG=/opt/esp-clang/bin/clang
+          READELF="$(dirname "$CLANG")/llvm-readelf"
+          LLD="$(rustc +esp --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+          "$CLANG" --target=xtensa-esp-elf -mcpu=esp32s3 -O2 -c t.c -o xtensa.o
+          "$READELF" -h xtensa.o | grep -q 'Machine:.*Xtensa'
+          "$CLANG" --target=riscv32-esp-elf -march=rv32imafc -mabi=ilp32f -O2 -c t.c -o riscv.o
+          "$READELF" -h riscv.o | grep -q 'Machine:.*RISC-V'
+          "$LLD" -flavor gnu -e f -o xtensa.elf xtensa.o
+          "$LLD" -flavor gnu -e f -o riscv.elf riscv.o
+          "$READELF" -h xtensa.elf | grep -q 'Type:.*EXEC'
+          "$READELF" -h riscv.elf | grep -q 'Type:.*EXEC'
+
+      - name: GCCs (kept while the move off them is measured)
+        run: |
+          set -euxo pipefail
+          xtensa-esp32s3-elf-gcc --version | head -1
+          riscv32-esp-elf-gcc --version | head -1
+          test -e /opt/esp-sysroot/include/inttypes.h
+
+      - name: Coverage round trip on LLVM 23
+        run: |
+          set -euxo pipefail
+          printf 'fn main() { let x = std::env::args().count(); if x > 5 { println!("many"); } else { println!("few"); } }\n' > m.rs
+          rustc +esp -C instrument-coverage -o m m.rs
+          LLVM_PROFILE_FILE=m.profraw ./m
+          llvm-profdata merge -sparse m.profraw -o m.profdata
+          llvm-cov report ./m -instr-profile=m.profdata | tee /dev/stderr | grep -q '^TOTAL'
+          cargo llvm-cov --version
+
+      - name: The rest
+        run: |
+          set -euxo pipefail
+          cargo +nightly miri --version
+          node --version | grep -q '^v22\.'
+          pkg-config --exists sdl2
+          python3 -c 'import ocpp, websockets, png, lz4'
