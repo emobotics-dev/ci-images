@@ -25,11 +25,13 @@ jobs:
       - name: Toolchains
         run: |
           set -euxo pipefail
-          rustc +esp -vV | tee /dev/stderr | grep -q '^release: 1\.100\.0'
-          rustc +esp -vV | grep -q '^LLVM version: 23\.'
-          rustfmt +esp199 --version | grep -q '^rustfmt 1\.10\.0'
-          rustc +esp --print target-list | grep -qx 'xtensa-esp32s3-none-elf'
-          rustc +esp --print target-list | grep -qx 'riscv32imafc-unknown-none-elf'
+          v=$(rustc +esp -vV); echo "$v"
+          grep -q '^release: 1\.100\.0' <<<"$v"
+          grep -q '^LLVM version: 23\.' <<<"$v"
+          f=$(rustfmt +esp199 --version); echo "$f"; grep -q '^rustfmt 1\.10\.0' <<<"$f"
+          t=$(rustc +esp --print target-list)
+          grep -qx 'xtensa-esp32s3-none-elf' <<<"$t"
+          grep -qx 'riscv32imafc-unknown-none-elf' <<<"$t"
 
       - name: C for both boards with esp-clang, linked by rust-lld
         run: |
@@ -39,13 +41,13 @@ jobs:
           READELF="$(dirname "$CLANG")/llvm-readelf"
           LLD="$(rustc +esp --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
           "$CLANG" --target=xtensa-esp-elf -mcpu=esp32s3 -O2 -c t.c -o xtensa.o
-          "$READELF" -h xtensa.o | grep -q 'Machine:.*Xtensa'
+          h=$("$READELF" -h xtensa.o); grep -q 'Machine:.*Xtensa' <<<"$h"
           "$CLANG" --target=riscv32-esp-elf -march=rv32imafc -mabi=ilp32f -O2 -c t.c -o riscv.o
-          "$READELF" -h riscv.o | grep -q 'Machine:.*RISC-V'
+          h=$("$READELF" -h riscv.o); grep -q 'Machine:.*RISC-V' <<<"$h"
           "$LLD" -flavor gnu -e f -o xtensa.elf xtensa.o
           "$LLD" -flavor gnu -e f -o riscv.elf riscv.o
-          "$READELF" -h xtensa.elf | grep -q 'Type:.*EXEC'
-          "$READELF" -h riscv.elf | grep -q 'Type:.*EXEC'
+          h=$("$READELF" -h xtensa.elf); grep -q 'Type:.*EXEC' <<<"$h"
+          h=$("$READELF" -h riscv.elf); grep -q 'Type:.*EXEC' <<<"$h"
 
       - name: GCCs (kept while the move off them is measured)
         run: |
@@ -61,13 +63,13 @@ jobs:
           rustc +esp -C instrument-coverage -o m m.rs
           LLVM_PROFILE_FILE=m.profraw ./m
           llvm-profdata merge -sparse m.profraw -o m.profdata
-          llvm-cov report ./m -instr-profile=m.profdata | tee /dev/stderr | grep -q '^TOTAL'
+          r=$(llvm-cov report ./m -instr-profile=m.profdata); echo "$r"; grep -q '^TOTAL' <<<"$r"
           cargo llvm-cov --version
 
       - name: The rest
         run: |
           set -euxo pipefail
           cargo +nightly miri --version
-          node --version | grep -q '^v22\.'
+          n=$(node --version); echo "$n"; grep -q '^v22\.' <<<"$n"
           pkg-config --exists sdl2
           python3 -c 'import ocpp, websockets, png, lz4'
