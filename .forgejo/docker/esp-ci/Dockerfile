@@ -50,10 +50,9 @@ ENV RUSTUP_HOME=/opt/rustup \
 
 # espup installs the `esp` toolchain 1.100.0.0 (LLVM 23.1.2: the llvm-project submodule of
 # esp-rs/rust at tag esp-1.100.0.0) with rust-src, the whole LLVM (`--extended-llvm`), and
-# from the same release the GCCs: Xtensa for esp32/esp32s3 (Fire27, CoreS3), RISC-V
-# (riscv32-esp-elf) through the esp32p4 target, which is rv32imafc like the Korvo-1's S31.
-# The RISC-V target also makes espup add the riscv32 targets to the `stable` toolchain;
-# nothing builds firmware on `stable`.
+# from the same release the GCCs: Xtensa for esp32/esp32s3 (Fire27, CoreS3), and RISC-V
+# (riscv32-esp-elf, for the Korvo-1) through `--esp-riscv-gcc` — espup installs that one only
+# when asked, whatever the targets.
 #
 # esp 1.99.0.0 is installed beside it as `esp199`, for rustfmt only: the repos pin 1.99's
 # rustfmt 1.10.0 so that the toolchain move cannot reformat their sources.
@@ -70,7 +69,7 @@ ENV RUSTUP_HOME=/opt/rustup \
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
         sh -s -- -y --no-modify-path --default-toolchain stable && \
     cargo install espup && \
-    espup install --targets esp32,esp32s3,esp32p4 --extended-llvm \
+    espup install --targets esp32,esp32s3 --extended-llvm --esp-riscv-gcc \
         --toolchain-version 1.100.0.0 \
         --export-file /dev/null && \
     espup install --name esp199 --targets esp32s3 \
