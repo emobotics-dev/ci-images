@@ -1,0 +1,29 @@
+# ci-images
+
+The CI and development images every emobotics ESP repo builds in: one place for the toolchain,
+so a toolchain move is one image change, not one per repo.
+
+| image | for | built from |
+|---|---|---|
+| `registry:3000/emobotics/ci-images/esp-ci:vN` | CI of every ESP repo, both boards: CoreS3/Fire27 (Xtensa) and Korvo-1 (RISC-V) | `.forgejo/docker/esp-ci/Dockerfile` |
+
+## The toolchain rule
+
+One Rust toolchain, the exact same version, for host, every board and every repo: the `esp`
+toolchain from esp-rs at the newest release, installed by espup. Each repo's
+`rust-toolchain.toml` names `channel = "esp"`; its MSRV equals that version. The images are the
+only place it is installed.
+
+## Tags
+
+Images are tagged `vN`, never `:latest`, and a tag is never moved: the runners share one image
+store and do not re-pull a tag they already have. A changed Dockerfile is a new `N`, set in its
+workflow's `IMAGE_VERSION` in the same commit.
+
+## Building
+
+`.forgejo/workflows/build-esp-ci.yml` builds on every change to the image and pushes the tag on
+`main`; a pull request builds without pushing. To push from a branch, trigger the workflow
+manually on it (`workflow_dispatch`). `.forgejo/workflows/check-esp-ci.yml` then checks the
+pushed image from the inside: toolchain versions, both boards' C compilers and linker, rustfmt,
+coverage.
