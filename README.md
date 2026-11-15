@@ -5,6 +5,7 @@ so a toolchain move is one image change, not one per repo.
 
 | image | for | built from |
 |---|---|---|
+| `registry:3000/emobotics/ci-images/esp-llvm:vN` | `/opt/esp-llvm` only: ld.lld and the ELF tools (`llvm-objdump`, `llvm-nm`, ...) for the esp targets, from the rustc toolchain's LLVM with what it lacks for Xtensa; copied into esp-ci, on its PATH (successor of `esp-lld`) | `.forgejo/docker/esp-llvm/Dockerfile` |
 | `registry:3000/emobotics/ci-images/esp-ci:vN` | CI of every ESP repo, both boards: CoreS3/Fire27 (Xtensa) and Korvo-1 (RISC-V) | `.forgejo/docker/esp-ci/Dockerfile` |
 
 ## The toolchain rule
