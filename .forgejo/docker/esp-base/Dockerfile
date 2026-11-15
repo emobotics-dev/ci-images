@@ -97,12 +97,16 @@ RUN apt-get update -q && \
 
 # Miri, for host-crate legs: it ships only as a component of a rustup-distributed nightly.
 # The sysroot is prebuilt here (it costs ~2 min per run and caches under a per-user $HOME
-# otherwise); MIRI_SYSROOT is how every later invocation finds it.
+# otherwise); MIRI_SYSROOT is how every later invocation finds it. `cargo miri setup` writes it
+# one level down, into a directory per toolchain; v1 named the level above, where Miri finds
+# no `core` (E0463), and checked only `cargo miri --version`, which that does not fail.
 RUN rustup toolchain install nightly --profile minimal \
         --component miri --component rust-src && \
     XDG_CACHE_HOME=/opt/miri-cache cargo +nightly miri setup && \
     chmod -R a+rX /opt/miri-cache
 
-ENV MIRI_SYSROOT=/opt/miri-cache/miri
+ENV MIRI_SYSROOT=/opt/miri-cache/miri/nightly-x86_64-unknown-linux-gnu
+RUN test -e "$MIRI_SYSROOT/lib/rustlib/x86_64-unknown-linux-gnu/lib" || \
+        (echo "no Miri sysroot at MIRI_SYSROOT=$MIRI_SYSROOT" >&2 && exit 1)
 
 WORKDIR /workspace
