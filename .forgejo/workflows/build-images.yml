@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Builds every image of this repo, registry:3000/emobotics/ci-images/<name>:<version> from
+# .forgejo/docker/<name>/Dockerfile: esp-ci (CI). A push to `main` or a
+# manual run pushes what the registry lacks; a pull request builds without pushing.
+#
+# Tagged by version, never `:latest`: the runners share one podman image store with
+# forcePull=false, so a mutable tag goes stale the moment a runner has pulled it once. A changed
+# Dockerfile is a new version in the same commit, and a published tag is never moved: a
+# published image is skipped, and one whose directory a pull request changes without a new
+# version fails the run. A version the pull request itself introduces is published from its
+# branch by a manual run before review, so its own check skips it.
+#
+# One job, in dependency order: an image FROM another one built in the same run finds it in
+# this job's local store, so a pull request that changes both builds the pair. (As a matrix the
+# jobs ran concurrently, and esp-dev:v2 looked for an esp-ci:v2 that did not exist yet.)
+#
+# Runs on the `docker` label with buildah (vfs storage driver): the runners allow no privileged
+# or docker-in-docker containers, so there is no docker daemon to build against.
+name: images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .forgejo/docker/**
+      - .forgejo/workflows/build-images.yml
+  pull_request:
+    paths:
+      - .forgejo/docker/**
+      - .forgejo/workflows/build-images.yml
+  workflow_dispatch:
+
+env:
+  # name:version, in dependency order.
+  IMAGES: esp-ci:v1
+
+jobs:
+  build-push:
+    name: Build & push
+    runs-on: docker
+    container:
+      image: quay.io/buildah/stable
+
+    steps:
+      # No Node in quay.io/buildah/stable, so actions/checkout@v4 cannot run here.
+      - name: Checkout
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch -q --depth 1 origin "$GITHUB_BASE_REF:refs/remotes/origin/base"
+          fi
+
+      - name: Log in
+        if: github.event_name != 'pull_request'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          # The registry is plain HTTP, so --tls-verify=false on every call.
+          echo "$REGISTRY_TOKEN" | buildah login --storage-driver vfs --tls-verify=false \
+            -u emobotics --password-stdin registry:3000
+
+      - name: Build (and push) each image the registry lacks
+        run: |
+          set -eu
+          for image in $IMAGES; do
+            name=${image%%:*}; version=${image#*:}
+            ref="registry:3000/emobotics/ci-images/$name:$version"
+            # Asked of the registry over its API with an anonymous pull token: `buildah pull`
+            # is satisfied by a local image, and `buildah manifest inspect` refuses a plain one.
+            token=$(curl -fsS "$GITHUB_SERVER_URL/v2/token?service=container_registry&scope=repository:emobotics/ci-images/$name:pull" \
+              | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+            status=$(curl -s -o /dev/null -w '%{http_code}' -I -H "Authorization: Bearer $token" \
+              -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json' \
+              "http://registry:3000/v2/emobotics/ci-images/$name/manifests/$version")
+            echo "== $ref: registry answers $status"
+            if [ "$status" = 200 ]; then
+              # A tag the base already names is fixed; one this pull request introduces was
+              # published from its branch by the manual run, and its directory may differ.
+              if [ "$GITHUB_EVENT_NAME" = pull_request ] && \
+                 git show origin/base:.forgejo/workflows/build-images.yml | grep -qw -- "$name:$version" && \
+                 ! git diff --quiet origin/base HEAD -- ".forgejo/docker/$name"; then
+                echo "::error::.forgejo/docker/$name changed, but $ref is published: give it a new version"
+                exit 1
+              fi
+              echo "published; nothing to build"
+              continue
+            fi
+            buildah bud --storage-driver vfs --tls-verify=false -t "$ref" ".forgejo/docker/$name"
+            if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+              buildah push --storage-driver vfs --tls-verify=false "$ref" "docker://$ref"
+            fi
+          done

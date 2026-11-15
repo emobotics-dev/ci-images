@@ -22,8 +22,8 @@ workflow's `IMAGE_VERSION` in the same commit.
 
 ## Building
 
-`.forgejo/workflows/build-esp-ci.yml` builds on every change to the image and pushes the tag on
-`main`; a pull request builds without pushing. To push from a branch, trigger the workflow
+`.forgejo/workflows/build-images.yml` builds every image, in dependency order, on any change to
+one, and pushes the tags the registry lacks on `main`; a pull request builds without pushing. To push from a branch, trigger the workflow
 manually on it (`workflow_dispatch`). `.forgejo/workflows/check-esp-ci.yml` then checks the
 pushed image from the inside: toolchain versions, both boards' C compilers and linker, rustfmt,
 coverage.
