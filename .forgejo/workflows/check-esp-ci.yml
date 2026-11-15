@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Checks a pushed esp-ci image from the inside: what it promises its consumers, each by running
-# it, not by its presence. Run manually once build-esp-ci.yml has pushed the tag (a push of the
+# it, not by its presence. Run manually once build-images.yml has pushed the tag (a push of the
 # Dockerfile triggers both at once, and this one would find the old tag or none).
 name: esp-ci check
 
@@ -16,7 +16,7 @@ jobs:
     name: Check esp-ci
     runs-on: docker
     container:
-      image: registry:3000/emobotics/ci-images/esp-ci:v1
+      image: registry:3000/emobotics/ci-images/esp-ci:v5
     defaults:
       run:
         shell: bash
@@ -28,33 +28,55 @@ jobs:
           v=$(rustc +esp -vV); echo "$v"
           grep -q '^release: 1\.100\.0' <<<"$v"
           grep -q '^LLVM version: 23\.' <<<"$v"
-          f=$(rustfmt +esp199 --version); echo "$f"; grep -q '^rustfmt 1\.10\.0' <<<"$f"
+          f=$(rustfmt +esp --version); echo "$f"; grep -q '^rustfmt 1\.11\.' <<<"$f"
+          # One Rust toolchain for the targets: no second esp toolchain beside it.
+          l=$(rustup toolchain list); echo "$l"; ! grep -q '^esp[0-9]' <<<"$l"
           t=$(rustc +esp --print target-list)
           grep -qx 'xtensa-esp32s3-none-elf' <<<"$t"
           grep -qx 'riscv32imafc-unknown-none-elf' <<<"$t"
 
-      - name: C for both boards with esp-clang, linked by rust-lld
+      - name: C for both boards with esp-clang; the CoreS3 linked by ld.lld, the Korvo-1 by rust-lld
         run: |
           set -euxo pipefail
           printf 'int g(int a) { return a + 1; }\nint f(int a) { return g(a) * 3; }\n' > t.c
           CLANG=/opt/esp-clang/bin/clang
           READELF="$(dirname "$CLANG")/llvm-readelf"
-          LLD="$(rustc +esp --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+          RUST_LLD="$(rustc +esp --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
           "$CLANG" --target=xtensa-esp-elf -mcpu=esp32s3 -O2 -c t.c -o xtensa.o
           h=$("$READELF" -h xtensa.o); grep -q 'Machine:.*Xtensa' <<<"$h"
           "$CLANG" --target=riscv32-esp-elf -march=rv32imafc -mabi=ilp32f -O2 -c t.c -o riscv.o
           h=$("$READELF" -h riscv.o); grep -q 'Machine:.*RISC-V' <<<"$h"
-          "$LLD" -flavor gnu -e f -o xtensa.elf xtensa.o
-          "$LLD" -flavor gnu -e f -o riscv.elf riscv.o
+          # The ld.lld a CoreS3 build finds on PATH is esp-llvm's.
+          test "$(command -v ld.lld)" = /opt/esp-llvm/bin/ld.lld
+          v=$(ld.lld --version); echo "$v"; grep -q '^LLD 23\.' <<<"$v"
+          ld.lld -e f -o xtensa.elf xtensa.o
+          "$RUST_LLD" -flavor gnu -e f -o riscv.elf riscv.o
           h=$("$READELF" -h xtensa.elf); grep -q 'Type:.*EXEC' <<<"$h"
           h=$("$READELF" -h riscv.elf); grep -q 'Type:.*EXEC' <<<"$h"
 
-      - name: GCCs (kept while the move off them is measured)
+      - name: The ELF tools on PATH decode a far L32R backwards
         run: |
           set -euxo pipefail
-          xtensa-esp32s3-elf-gcc --version | head -1
-          riscv32-esp-elf-gcc --version | head -1
-          test -e /opt/esp-sysroot/include/inttypes.h
+          test "$(command -v llvm-objdump)" = /opt/esp-llvm/bin/llvm-objdump
+          # l32r a8 with offset field 0x14a3, at 0x40000: its literal is 0x528c, 241 KiB back.
+          printf '.text\n.global f\nf:\n.byte 0x81, 0xa3, 0x14\n' > l32r.s
+          /opt/esp-clang/bin/clang --target=xtensa-esp-elf -mcpu=esp32s3 -c l32r.s -o l32r.o
+          ld.lld -Ttext=0x40000 -e f -o l32r.elf l32r.o
+          d=$(llvm-objdump -d --mcpu=esp32s3 --no-show-raw-insn l32r.elf); echo "$d"
+          grep -Eq 'l32r[[:space:]]+a8, 0x528c$' <<<"$d"
+
+      - name: No ESP GCC and no newlib; the image says LLVM
+        run: |
+          set -euxo pipefail
+          test "$ESP_TOOLCHAIN" = llvm
+          test "$CARGO_TARGET_XTENSA_ESP32S3_NONE_ELF_LINKER" = ld.lld
+          test "$CARGO_TARGET_XTENSA_ESP32_NONE_ELF_LINKER" = ld.lld
+          for c in xtensa-esp32s3-elf-gcc xtensa-esp32-elf-gcc riscv32-esp-elf-gcc; do
+            if command -v "$c"; then echo "$c is on PATH" >&2; exit 1; fi
+          done
+          g=$(find "$RUSTUP_HOME" /opt -name '*-elf-gcc' -type f 2>/dev/null || true)
+          if [ -n "$g" ]; then echo "an ESP GCC is in the image: $g" >&2; exit 1; fi
+          if [ -n "${BINDGEN_EXTRA_CLANG_ARGS:-}" ]; then echo "BINDGEN_EXTRA_CLANG_ARGS is set" >&2; exit 1; fi
 
       - name: Coverage round trip on LLVM 23
         run: |

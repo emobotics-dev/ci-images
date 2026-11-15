@@ -5,7 +5,9 @@ so a toolchain move is one image change, not one per repo.
 
 | image | for | built from |
 |---|---|---|
-| `registry:3000/emobotics/ci-images/esp-ci:vN` | CI of every ESP repo, both boards: CoreS3/Fire27 (Xtensa) and Korvo-1 (RISC-V) | `.forgejo/docker/esp-ci/Dockerfile` |
+| `registry:3000/emobotics/ci-images/esp-llvm:vN` | `/opt/esp-llvm` only: ld.lld and the ELF tools (`llvm-objdump`, `llvm-nm`, ...) for the esp targets, from the rustc toolchain's LLVM with what it lacks for Xtensa; copied into esp-ci, on its PATH | `.forgejo/docker/esp-llvm/Dockerfile` |
+| `registry:3000/emobotics/ci-images/esp-base:vN` | what the two toolchain images share (the `esp` Rust toolchain, libclang for bindgen, host deps, coverage, Miri) and no C toolchain; never a CI image itself | `.forgejo/docker/esp-base/Dockerfile` |
+| `registry:3000/emobotics/ci-images/esp-ci:vN` | CI of every ESP repo, both boards: CoreS3/Fire27 (Xtensa) and Korvo-1 (RISC-V); the LLVM toolchain (`ESP_TOOLCHAIN=llvm`) | `.forgejo/docker/esp-ci/Dockerfile` |
 
 ## The toolchain rule
 
@@ -18,12 +20,12 @@ only place it is installed.
 
 Images are tagged `vN`, never `:latest`, and a tag is never moved: the runners share one image
 store and do not re-pull a tag they already have. A changed Dockerfile is a new `N`, set in its
-workflow's `IMAGE_VERSION` in the same commit.
+`IMAGES` entry in `.forgejo/workflows/build-images.yml` in the same commit.
 
 ## Building
 
-`.forgejo/workflows/build-esp-ci.yml` builds on every change to the image and pushes the tag on
-`main`; a pull request builds without pushing. To push from a branch, trigger the workflow
+`.forgejo/workflows/build-images.yml` builds every image, in dependency order, on any change to
+one, and pushes the tags the registry lacks on `main`; a pull request builds without pushing. To push from a branch, trigger the workflow
 manually on it (`workflow_dispatch`). `.forgejo/workflows/check-esp-ci.yml` then checks the
 pushed image from the inside: toolchain versions, both boards' C compilers and linker, rustfmt,
 coverage.
