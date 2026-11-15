@@ -15,12 +15,13 @@
 #
 # v3: esp-llvm replaces esp-lld, adding the ELF tools that decode Xtensa's far L32R literals.
 # v4: esp-llvm v2, whose llvm-objdump stays in step through GCC-built Xtensa code.
+# v6: esp-base v2, whose MIRI_SYSROOT names the sysroot Miri actually reads.
 # v5: FROM esp-base, the layers both toolchain images share; this one adds the LLVM C
 # toolchain and says so: ESP_TOOLCHAIN=llvm, which oxivgl-sys requires to pick its compiler.
 
 FROM registry:3000/emobotics/ci-images/esp-llvm:v2 AS esp-llvm
 
-FROM registry:3000/emobotics/ci-images/esp-base:v1
+FROM registry:3000/emobotics/ci-images/esp-base:v2
 
 # The CoreS3's linker and the ELF tools (.forgejo/docker/esp-llvm/Dockerfile).
 COPY --from=esp-llvm /opt/esp-llvm /opt/esp-llvm

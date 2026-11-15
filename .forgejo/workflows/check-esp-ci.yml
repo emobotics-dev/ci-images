@@ -16,7 +16,7 @@ jobs:
     name: Check esp-ci
     runs-on: docker
     container:
-      image: registry:3000/emobotics/ci-images/esp-ci:v5
+      image: registry:3000/emobotics/ci-images/esp-ci:v6
     defaults:
       run:
         shell: bash
@@ -91,7 +91,12 @@ jobs:
       - name: The rest
         run: |
           set -euxo pipefail
-          cargo +nightly miri --version
+          # A real test, not `cargo miri --version`: v1 printed its version with MIRI_SYSROOT
+          # one level off, and every `cargo miri test` died on E0463. From /tmp, outside any
+          # repo's .cargo/config.toml, as the repos' Miri legs run.
+          d=$(mktemp -d) && cd "$d" && cargo +nightly new -q --lib m && cd m
+          printf '#[test]\nfn t() { let v = vec![1u8, 2]; let p = v.as_ptr(); assert_eq!(unsafe { *p.add(1) }, 2); }\n' >> src/lib.rs
+          r=$(cargo +nightly miri test 2>&1); echo "$r"; grep -q 'test result: ok' <<<"$r"
           n=$(node --version); echo "$n"; grep -q '^v22\.' <<<"$n"
           pkg-config --exists sdl2
           python3 -c 'import ocpp, websockets, png, lz4'
