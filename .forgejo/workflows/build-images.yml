@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Builds every image of this repo, registry:3000/emobotics/ci-images/<name>:<version> from
-# .forgejo/docker/<name>/Dockerfile: esp-llvm (our ld.lld and ELF tools for the esp targets) and
-# esp-ci (CI). A push to `main` or a
+# .forgejo/docker/<name>/Dockerfile: esp-llvm (our ld.lld and ELF tools for the esp targets), esp-base
+# (what the toolchain images share) and esp-ci (CI). A push to `main` or a
 # manual run pushes what the registry lacks; a pull request builds without pushing.
 #
 # Tagged by version, never `:latest`: the runners share one podman image store with
@@ -33,7 +33,7 @@ on:
 
 env:
   # name:version, in dependency order.
-  IMAGES: esp-llvm:v2 esp-ci:v1
+  IMAGES: esp-llvm:v2 esp-base:v1 esp-ci:v5
 
 jobs:
   build-push:
