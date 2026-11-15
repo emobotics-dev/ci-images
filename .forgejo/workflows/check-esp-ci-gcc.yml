@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Checks a pushed esp-ci-gcc image from the inside, as check-esp-ci.yml does esp-ci: the GCC
+# toolchain image says GCC, carries no LLVM C toolchain on PATH, and its GCC builds both boards.
+# Run manually once build-images.yml has pushed the tag.
+name: esp-ci-gcc check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .forgejo/workflows/check-esp-ci-gcc.yml
+
+jobs:
+  check:
+    name: Check esp-ci-gcc
+    runs-on: docker
+    container:
+      image: registry:3000/emobotics/ci-images/esp-ci-gcc:v1
+    defaults:
+      run:
+        shell: bash
+        working-directory: /tmp
+    steps:
+      - name: The image says GCC; the Rust toolchain is esp-base's
+        run: |
+          set -euxo pipefail
+          test "$ESP_TOOLCHAIN" = gcc
+          # The Xtensa targets link through GCC into GNU ld; the linkers named must exist.
+          test "$CARGO_TARGET_XTENSA_ESP32S3_NONE_ELF_LINKER" = xtensa-esp32s3-elf-gcc
+          test "$CARGO_TARGET_XTENSA_ESP32_NONE_ELF_LINKER" = xtensa-esp32-elf-gcc
+          command -v "$CARGO_TARGET_XTENSA_ESP32S3_NONE_ELF_LINKER" "$CARGO_TARGET_XTENSA_ESP32_NONE_ELF_LINKER"
+          v=$(rustc +esp -vV); echo "$v"; grep -q '^release: 1\.100\.0' <<<"$v"
+          t=$(rustc +esp --print target-list)
+          grep -qx 'xtensa-esp32s3-none-elf' <<<"$t"
+          grep -qx 'riscv32imafc-unknown-none-elf' <<<"$t"
+
+      - name: No LLVM C toolchain on PATH
+        run: |
+          set -euxo pipefail
+          for t in ld.lld clang; do
+            if command -v "$t"; then echo "$t is on PATH in the GCC image" >&2; exit 1; fi
+          done
+          # libclang stays, for bindgen: it parses headers and compiles nothing.
+          ls "$LIBCLANG_PATH"/libclang.so* >/dev/null
+
+      - name: GCC compiles and links C for both boards; Xtensa objects carry relaxation markers
+        run: |
+          set -euxo pipefail
+          # g in its own unit: the assembler resolves a call within one section itself, so only
+          # a call it cannot reach carries the marker the linker relaxes.
+          printf 'int g(int a) { return a + 1; }\n' > g.c
+          printf 'int g(int);\nint f(int a) { return g(a) * 3; }\n' > t.c
+          xtensa-esp32s3-elf-gcc --version | head -1 | grep -q '16\.1\.0'
+          xtensa-esp32s3-elf-gcc -mlongcalls -O2 -c t.c -o xtensa.o
+          xtensa-esp32s3-elf-gcc -mlongcalls -O2 -c g.c -o xtensa-g.o
+          # GNU ld relaxes -mlongcalls calls back to call8 through these, which is what makes
+          # GCC's code smaller and faster after linking (oxivgl's docs: toolchain selection).
+          # -W: readelf truncates relocation names to fit a column otherwise.
+          r=$(xtensa-esp32s3-elf-readelf -rW xtensa.o); echo "$r"; grep -q 'R_XTENSA_ASM_EXPAND' <<<"$r"
+          xtensa-esp32s3-elf-gcc -nostdlib -e f -o xtensa.elf xtensa.o xtensa-g.o
+          riscv32-esp-elf-gcc -march=rv32imafc -mabi=ilp32f -O2 -c t.c g.c
+          riscv32-esp-elf-gcc -march=rv32imafc -mabi=ilp32f -nostdlib -e f -o riscv.elf t.o g.o
+          h=$(xtensa-esp32s3-elf-readelf -h xtensa.elf); grep -q 'Type:.*EXEC' <<<"$h"
+          h=$(riscv32-esp-elf-readelf -h riscv.elf); grep -q 'Type:.*EXEC' <<<"$h"
