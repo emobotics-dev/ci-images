@@ -16,7 +16,7 @@ jobs:
     name: Check esp-ci
     runs-on: docker
     container:
-      image: registry:3000/emobotics/ci-images/esp-ci:v6
+      image: registry:3000/emobotics/ci-images/esp-ci:v7
     defaults:
       run:
         shell: bash

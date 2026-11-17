@@ -34,7 +34,7 @@ on:
 
 env:
   # name:version, in dependency order.
-  IMAGES: esp-llvm:v2 esp-base:v2 esp-ci:v6 esp-ci-gcc:v2 esp-dev:v6
+  IMAGES: esp-llvm:v3 esp-base:v2 esp-ci:v7 esp-ci-gcc:v2 esp-dev:v7
 
 jobs:
   build-push:

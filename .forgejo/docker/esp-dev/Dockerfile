@@ -6,10 +6,11 @@
 # Added on top of esp-ci: the flashing tools, ESP-IDF (for the ESP32-S31 Wi-Fi archives
 # Espressif ships no prebuilt of, the S3's QIO bootloader, and the Xtensa JTAG pair: openocd
 # and gdb), the host llvm-tools, and /opt/esp-env.sh, the environment resolved to real paths.
+# v7: FROM esp-ci v7, whose lld extends CALL8 with thunks; like it, no CARGO_TARGET_*_RUSTFLAGS.
 # v6: FROM esp-ci v6; /opt/esp-env.sh takes MIRI_SYSROOT from the image instead of a copy of it.
 # v5: FROM esp-ci v5, the LLVM toolchain image; ESP-IDF's own GCC (under /opt/esp/tools, for the
 # S31 Wi-Fi archives) stays off PATH, reached only through `idf`, so ESP_TOOLCHAIN=llvm holds.
-FROM registry:3000/emobotics/ci-images/esp-ci:v6
+FROM registry:3000/emobotics/ci-images/esp-ci:v7
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -58,7 +59,6 @@ RUN OPENOCD=$(readlink -f /opt/esp/tools/tools/openocd-esp32/*/openocd-esp32) \
       echo "export ESP_TOOLCHAIN=llvm"; \
       for t in XTENSA_ESP32S3_NONE_ELF XTENSA_ESP32_NONE_ELF; do \
         echo "export CARGO_TARGET_${t}_LINKER=ld.lld"; \
-        echo "export CARGO_TARGET_${t}_RUSTFLAGS=\"-C linker-flavor=ld.lld\""; \
       done; \
       echo "export OPENOCD_SCRIPTS=$OPENOCD/share/openocd/scripts"; \
       echo 'export IDF_TOOLS_PATH=/opt/esp/tools'; \
