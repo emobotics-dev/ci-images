@@ -17,6 +17,11 @@
 # build (this one) aborts on; SALT, SALTU and SSA8B, which GCC emits, decode as unknown and
 # take decoding out of step; and GCC-built code's padding after a jump, which GNU objdump
 # skips by .xt.prop, is decoded as an instruction.
+# Why calls of our own: LLVM's Xtensa backend called every function through a literal (L32R +
+# CALLX8, 10 bytes), and no lld relaxes that, so the CoreS3 SECC grew ~200 KiB when it left GNU
+# ld. The fork makes long calls an option (-xtensa-long-calls) and gives this lld CALL8
+# range-extension thunks; with linker-plugin LTO the Xtensa backend in this lld generates the
+# firmware's code, so rustc needs no change.
 #
 # LLVM_COMMIT is MabezDev's esp_23.x-4ba00cd-xtensa-r32 (1b81c632, the rustc 1.100 tree, which
 # has the in-place fix) plus five commits: Xtensa skips its marker relocations in its own
@@ -34,7 +39,7 @@ RUN apt-get update -q && \
     rm -rf /var/lib/apt/lists/*
 
 ARG LLVM_REPO=https://github.com/hsteinhaus/llvm-project.git
-ARG LLVM_COMMIT=46bac9bf0cab398e3543b4ca55acbbf5573cfef9
+ARG LLVM_COMMIT=7a0f7d4f5847adf0c8a9e6a65339ac34219a83f6
 # What the firmware tools read an image with (oxicharge's tools/esp_llvm.py).
 ARG TOOLS="llvm-objdump llvm-nm llvm-cxxfilt llvm-size llvm-dwarfdump llvm-readobj"
 
@@ -55,9 +60,10 @@ RUN set -eux; \
         -DLLVM_TARGETS_TO_BUILD=RISCV -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa \
         -DLLVM_INCLUDE_TESTS=ON -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
         -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF; \
-    ninja -C /build lld $TOOLS FileCheck yaml2obj llvm-mc not count llvm-config; \
+    ninja -C /build lld $TOOLS FileCheck yaml2obj llvm-mc not count llvm-config llc split-file; \
     ln -s llvm-readobj /build/bin/llvm-readelf; \
     /build/bin/llvm-lit -v /src/lld/test/ELF/xtensa-reloc.s /src/lld/test/ELF/xtensa-gnu-relocs.test \
+        /src/lld/test/ELF/xtensa-call8-thunk.s /src/llvm/test/CodeGen/Xtensa/callw-direct.ll \
         /src/llvm/test/MC/Disassembler/Xtensa /src/llvm/test/MC/Xtensa \
         /src/llvm/test/tools/llvm-objdump/ELF/Xtensa; \
     install -D -m 0755 /build/bin/lld /opt/esp-llvm/bin/lld; \

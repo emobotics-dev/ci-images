@@ -16,10 +16,12 @@
 # v3: esp-llvm replaces esp-lld, adding the ELF tools that decode Xtensa's far L32R literals.
 # v4: esp-llvm v2, whose llvm-objdump stays in step through GCC-built Xtensa code.
 # v6: esp-base v2, whose MIRI_SYSROOT names the sysroot Miri actually reads.
+# v7: esp-llvm v3, whose lld extends CALL8 with thunks and generates code for linker-plugin LTO;
+# no CARGO_TARGET_*_RUSTFLAGS, so a repo's own target rustflags apply.
 # v5: FROM esp-base, the layers both toolchain images share; this one adds the LLVM C
 # toolchain and says so: ESP_TOOLCHAIN=llvm, which oxivgl-sys requires to pick its compiler.
 
-FROM registry:3000/emobotics/ci-images/esp-llvm:v2 AS esp-llvm
+FROM registry:3000/emobotics/ci-images/esp-llvm:v3 AS esp-llvm
 
 FROM registry:3000/emobotics/ci-images/esp-base:v2
 
@@ -27,13 +29,13 @@ FROM registry:3000/emobotics/ci-images/esp-base:v2
 COPY --from=esp-llvm /opt/esp-llvm /opt/esp-llvm
 
 # ld.lld and the ELF tools on PATH; C is compiled by esp-clang (/opt/esp-clang, from esp-base).
-# The image also links: the Xtensa targets with ld.lld, set here rather than in each repo, so
-# the toolchain is the image's choice end to end. RISC-V keeps rustc's own rust-lld.
+# The image also names the linker: the Xtensa targets link with ld.lld, set here rather than in
+# each repo, so the toolchain is the image's choice end to end; rustc infers its flavor from the
+# name. RISC-V keeps rustc's own rust-lld. No CARGO_TARGET_*_RUSTFLAGS: set here, it would
+# replace each repo's own target rustflags (oxicharge's linker-plugin LTO and short calls).
 ENV PATH="/opt/esp-llvm/bin:${PATH}" \
     ESP_TOOLCHAIN=llvm \
     CARGO_TARGET_XTENSA_ESP32S3_NONE_ELF_LINKER=ld.lld \
-    CARGO_TARGET_XTENSA_ESP32S3_NONE_ELF_RUSTFLAGS="-C linker-flavor=ld.lld" \
-    CARGO_TARGET_XTENSA_ESP32_NONE_ELF_LINKER=ld.lld \
-    CARGO_TARGET_XTENSA_ESP32_NONE_ELF_RUSTFLAGS="-C linker-flavor=ld.lld"
+    CARGO_TARGET_XTENSA_ESP32_NONE_ELF_LINKER=ld.lld
 
 WORKDIR /workspace
