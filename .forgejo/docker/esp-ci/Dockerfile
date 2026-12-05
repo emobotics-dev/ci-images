@@ -15,6 +15,7 @@
 #
 # v3: esp-llvm replaces esp-lld, adding the ELF tools that decode Xtensa's far L32R literals.
 # v4: esp-llvm v2, whose llvm-objdump stays in step through GCC-built Xtensa code.
+# v8: esp-base v3: the CI jobs' tools baked in, Go, coverage that survives a copy of /opt/rustup.
 # v6: esp-base v2, whose MIRI_SYSROOT names the sysroot Miri actually reads.
 # v7: esp-llvm v3, whose lld extends CALL8 with thunks and generates code for linker-plugin LTO;
 # no CARGO_TARGET_*_RUSTFLAGS, so a repo's own target rustflags apply.
@@ -23,7 +24,7 @@
 
 FROM registry:3000/emobotics/ci-images/esp-llvm:v3 AS esp-llvm
 
-FROM registry:3000/emobotics/ci-images/esp-base:v2
+FROM registry:3000/emobotics/ci-images/esp-base:v3
 
 # The CoreS3's linker and the ELF tools (.forgejo/docker/esp-llvm/Dockerfile).
 COPY --from=esp-llvm /opt/esp-llvm /opt/esp-llvm

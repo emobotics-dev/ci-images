@@ -9,8 +9,9 @@
 # the GCC of esp-ci v1 and of the esp 1.99 images), pinned by version and checksum instead of
 # chosen by espup. xtensa-esp-elf carries the per-chip drivers (xtensa-esp32s3-elf-gcc, ...).
 
+# v3: esp-base v3: the CI jobs' tools baked in, Go, coverage that survives a copy of /opt/rustup.
 # v2: esp-base v2, whose MIRI_SYSROOT names the sysroot Miri actually reads.
-FROM registry:3000/emobotics/ci-images/esp-base:v2
+FROM registry:3000/emobotics/ci-images/esp-base:v3
 
 ARG GCC_RELEASE=esp-16.1.0_20260609
 ARG GCC_VERSION=16.1.0_20260609

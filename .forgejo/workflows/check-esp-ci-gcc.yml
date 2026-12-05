@@ -16,7 +16,7 @@ jobs:
     name: Check esp-ci-gcc
     runs-on: docker
     container:
-      image: registry:3000/emobotics/ci-images/esp-ci-gcc:v2
+      image: registry:3000/emobotics/ci-images/esp-ci-gcc:v3
     defaults:
       run:
         shell: bash

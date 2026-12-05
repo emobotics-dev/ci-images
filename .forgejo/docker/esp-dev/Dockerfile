@@ -6,11 +6,12 @@
 # Added on top of esp-ci: the flashing tools, ESP-IDF (for the ESP32-S31 Wi-Fi archives
 # Espressif ships no prebuilt of, the S3's QIO bootloader, and the Xtensa JTAG pair: openocd
 # and gdb), the host llvm-tools, and /opt/esp-env.sh, the environment resolved to real paths.
+# v8: FROM esp-ci v8 (esp-base v3); /opt/esp-env.sh puts /opt/go/bin on PATH.
 # v7: FROM esp-ci v7, whose lld extends CALL8 with thunks; like it, no CARGO_TARGET_*_RUSTFLAGS.
 # v6: FROM esp-ci v6; /opt/esp-env.sh takes MIRI_SYSROOT from the image instead of a copy of it.
 # v5: FROM esp-ci v5, the LLVM toolchain image; ESP-IDF's own GCC (under /opt/esp/tools, for the
 # S31 Wi-Fi archives) stays off PATH, reached only through `idf`, so ESP_TOOLCHAIN=llvm holds.
-FROM registry:3000/emobotics/ci-images/esp-ci:v7
+FROM registry:3000/emobotics/ci-images/esp-ci:v8
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -53,7 +54,7 @@ RUN OPENOCD=$(readlink -f /opt/esp/tools/tools/openocd-esp32/*/openocd-esp32) \
     && test -x "$OPENOCD/bin/openocd" && test -x "$GDB/bin/xtensa-esp32s3-elf-gdb" \
     && test -x "$(readlink -f /opt/esp-clang)/bin/clang" \
     && { \
-      echo "export PATH=\"/opt/cargo/bin:/opt/esp-llvm/bin:$OPENOCD/bin:$GDB/bin:\$PATH\""; \
+      echo "export PATH=\"/opt/cargo/bin:/opt/esp-llvm/bin:/opt/go/bin:$OPENOCD/bin:$GDB/bin:\$PATH\""; \
       echo "export LIBCLANG_PATH=\"$(readlink -f /opt/esp-clang)/lib\""; \
       echo "export MIRI_SYSROOT=$MIRI_SYSROOT"; \
       echo "export ESP_TOOLCHAIN=llvm"; \

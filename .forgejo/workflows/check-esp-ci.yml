@@ -16,7 +16,7 @@ jobs:
     name: Check esp-ci
     runs-on: docker
     container:
-      image: registry:3000/emobotics/ci-images/esp-ci:v7
+      image: registry:3000/emobotics/ci-images/esp-ci:v8
     defaults:
       run:
         shell: bash
@@ -87,6 +87,12 @@ jobs:
           llvm-profdata merge -sparse m.profraw -o m.profdata
           r=$(llvm-cov report ./m -instr-profile=m.profdata); echo "$r"; grep -q '^TOTAL' <<<"$r"
           cargo llvm-cov --version
+          # As a devcontainer has them: only /opt/rustup copied, no /usr/lib/llvm-23 beside it.
+          b="$(rustc +esp --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin"
+          mv /usr/lib/llvm-23 /usr/lib/llvm-23.away
+          "$b/llvm-profdata" merge -sparse m.profraw -o m2.profdata
+          r=$("$b/llvm-cov" report ./m -instr-profile=m2.profdata); echo "$r"; grep -q '^TOTAL' <<<"$r"
+          mv /usr/lib/llvm-23.away /usr/lib/llvm-23
 
       - name: The rest
         run: |
@@ -99,4 +105,7 @@ jobs:
           r=$(cargo +nightly miri test 2>&1); echo "$r"; grep -q 'test result: ok' <<<"$r"
           n=$(node --version); echo "$n"; grep -q '^v22\.' <<<"$n"
           pkg-config --exists sdl2
-          python3 -c 'import ocpp, websockets, png, lz4'
+          python3 -c 'import ocpp, websockets, png, lz4, zeroconf'
+          openssl version
+          qemu-system-riscv32 --version
+          g=$(go version); echo "$g"; grep -q '^go version go1\.24\.4 ' <<<"$g"
