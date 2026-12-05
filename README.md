@@ -6,7 +6,7 @@ so a toolchain move is one image change, not one per repo.
 | image | for | built from |
 |---|---|---|
 | `registry:3000/emobotics/ci-images/esp-llvm:vN` | `/opt/esp-llvm` only: ld.lld and the ELF tools (`llvm-objdump`, `llvm-nm`, ...) for the esp targets, from the rustc toolchain's LLVM with what it lacks for Xtensa; copied into esp-ci, on its PATH | `.forgejo/docker/esp-llvm/Dockerfile` |
-| `registry:3000/emobotics/ci-images/esp-base:vN` | what the two toolchain images share (the `esp` Rust toolchain, libclang for bindgen, host deps, coverage, Miri) and no C toolchain; never a CI image itself | `.forgejo/docker/esp-base/Dockerfile` |
+| `registry:3000/emobotics/ci-images/esp-base:vN` | what the two toolchain images share (the `esp` Rust toolchain, libclang for bindgen, host deps, the CI jobs' tools: openssl, zeroconf, QEMU and Go, coverage, Miri) and no C toolchain; never a CI image itself | `.forgejo/docker/esp-base/Dockerfile` |
 | `registry:3000/emobotics/ci-images/esp-ci-gcc:vN` | the GCC toolchain (Espressif GCC + GNU binutils, `ESP_TOOLCHAIN=gcc`), for comparing one toolchain against the other; no esp-llvm, nothing LLVM that compiles or links | `.forgejo/docker/esp-ci-gcc/Dockerfile` |
 | `registry:3000/emobotics/ci-images/esp-ci:vN` | CI of every ESP repo, both boards: CoreS3/Fire27 (Xtensa) and Korvo-1 (RISC-V); the LLVM toolchain (`ESP_TOOLCHAIN=llvm`) | `.forgejo/docker/esp-ci/Dockerfile` |
 | `registry:3000/emobotics/ci-images/esp-dev:vN` | devcontainers: esp-ci plus flashing, JTAG (openocd, gdb) and ESP-IDF; each repo's devcontainer copies its toolchain from it | `.forgejo/docker/esp-dev/Dockerfile` |

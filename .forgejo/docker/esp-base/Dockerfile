@@ -8,6 +8,12 @@
 # with it in both images; its clang is not on PATH), the host build deps, the OCPP oracle,
 # Node 22, coverage matched to the esp rustc's LLVM, and Miri. Split from esp-ci v4, which held
 # all of this together with the LLVM toolchain.
+#
+# v3: what CI jobs installed at run time is baked in (conventions/containers.md §1): openssl
+# (oxicharge's PKI, oxitls' interop tests), python3-zeroconf and qemu-system-misc (oxicharge-eebus'
+# discovery oracle and its ESP32-S31 probe under QEMU), and Go (the eebus-go oracle), under /opt
+# so a devcontainer copies it. Coverage works where only /opt/rustup is copied: libLLVM sits in
+# the esp toolchain's lib, and llvm-cov and llvm-profdata find it there.
 
 FROM debian:bookworm-slim
 
@@ -17,13 +23,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 # (LVGLImage.py, run by oxivgl-sys); python3-dev + libffi-dev so pip/poetry can build
 # native extensions without a wheel; libsdl2-dev for oxivgl's host simulator. SDL2 has a
 # shared-library graph, so it comes from the distro archive (conventions/containers.md §2).
+# openssl, python3-zeroconf and qemu-system-misc: the CI jobs' tools (v3); patchelf points the
+# coverage tools at their libLLVM (below).
 RUN apt-get update -q && \
     apt-get install -y --no-install-recommends \
         git curl ca-certificates \
         build-essential pkg-config cmake \
         libclang-dev llvm \
         python3 python3-venv python3-pip python3-dev libffi-dev \
-        libsdl2-dev && \
+        libsdl2-dev \
+        openssl python3-zeroconf qemu-system-misc patchelf && \
     pip3 install --break-system-packages --no-cache-dir pypng lz4 && \
     rm -rf /var/lib/apt/lists/*
 
@@ -91,10 +100,25 @@ RUN apt-get update -q && \
     ESP_SYSROOT_BIN="$RUSTUP_HOME/toolchains/esp/lib/rustlib/x86_64-unknown-linux-gnu/bin" && \
     install -m 0755 /usr/lib/llvm-23/bin/llvm-cov "$ESP_SYSROOT_BIN/llvm-cov" && \
     install -m 0755 /usr/lib/llvm-23/bin/llvm-profdata "$ESP_SYSROOT_BIN/llvm-profdata" && \
+    cp /usr/lib/llvm-23/lib/libLLVM.so.23.1 "$RUSTUP_HOME/toolchains/esp/lib/" && \
+    patchelf --set-rpath '$ORIGIN/../../..' "$ESP_SYSROOT_BIN/llvm-cov" "$ESP_SYSROOT_BIN/llvm-profdata" && \
+    for t in llvm-cov llvm-profdata; do \
+        ldd "$ESP_SYSROOT_BIN/$t" | grep -q "libLLVM.so.23.1 => $RUSTUP_HOME/toolchains/esp/lib/" || \
+            (echo "$t does not take libLLVM from the esp toolchain" >&2 && exit 1); \
+    done && \
     ln -sf /usr/lib/llvm-23/bin/llvm-cov /usr/bin/llvm-cov && \
     ln -sf /usr/lib/llvm-23/bin/llvm-profdata /usr/bin/llvm-profdata && \
     cargo install cargo-llvm-cov --locked
 
+# Go for oxicharge-eebus' eebus-go oracle, pinned by version and checksum; under /opt, so a
+# devcontainer copies it with the rest of the toolchain.
+ARG GO_VERSION=1.24.4
+ARG GO_SHA256=77e5da33bb72aeaef1ba4418b6fe511bc4d041873cbf82e5aa6318740df98717
+RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tgz && \
+    echo "$GO_SHA256  /tmp/go.tgz" | sha256sum -c - && \
+    tar -C /opt -xzf /tmp/go.tgz && rm /tmp/go.tgz && \
+    /opt/go/bin/go version | grep -q "go${GO_VERSION} "
+ENV PATH="/opt/go/bin:${PATH}"
 # Miri, for host-crate legs: it ships only as a component of a rustup-distributed nightly.
 # The sysroot is prebuilt here (it costs ~2 min per run and caches under a per-user $HOME
 # otherwise); MIRI_SYSROOT is how every later invocation finds it. `cargo miri setup` writes it
