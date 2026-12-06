@@ -42,6 +42,10 @@ jobs:
     timeout-minutes: 60
     container:
       image: quay.io/buildah/stable
+      # The runner's docker is rootful, and its default seccomp and AppArmor profiles forbid
+      # the user namespace buildah needs (unshare(CLONE_NEWUSER): not permitted); measured, the
+      # capabilities are the same either way. Only our own code runs here: no pull_request.
+      options: --security-opt seccomp=unconfined --security-opt apparmor=unconfined
 
     steps:
       # The public repository, fetched as Forgejo's job does: nothing to authenticate.
@@ -56,8 +60,8 @@ jobs:
           git fetch -q --depth 1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
+      # On every branch, so a branch push tests it; the login stays in the container.
       - name: Log in
-        if: github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$TOKEN" | buildah login -u "$GITHUB_ACTOR" --password-stdin ghcr.io
