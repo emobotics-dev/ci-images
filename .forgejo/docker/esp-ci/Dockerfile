@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: 0BSD
-# esp-ci (registry:3000/emobotics/ci-images/esp-ci): the CI image of every emobotics ESP repo,
+# esp-ci (registry:3000/<owner>/ci-images/esp-ci): the CI image of every ESP repo,
 # both boards — CoreS3/Fire27 (Xtensa) and Korvo-1 (RISC-V). Built and pushed by
 # .forgejo/workflows/build-images.yml; checked from the inside by check-esp-ci.yml.
 #
@@ -15,6 +15,7 @@
 #
 # v3: esp-llvm replaces esp-lld, adding the ELF tools that decode Xtensa's far L32R literals.
 # v4: esp-llvm v2, whose llvm-objdump stays in step through GCC-built Xtensa code.
+# v9: the base images come from the building repository's registry path (IMAGES), unchanged.
 # v8: esp-base v3: the CI jobs' tools baked in, Go, coverage that survives a copy of /opt/rustup.
 # v6: esp-base v2, whose MIRI_SYSROOT names the sysroot Miri actually reads.
 # v7: esp-llvm v3, whose lld extends CALL8 with thunks and generates code for linker-plugin LTO;
@@ -22,9 +23,11 @@
 # v5: FROM esp-base, the layers both toolchain images share; this one adds the LLVM C
 # toolchain and says so: ESP_TOOLCHAIN=llvm, which oxivgl-sys requires to pick its compiler.
 
-FROM registry:3000/emobotics/ci-images/esp-llvm:v3 AS esp-llvm
+# The registry repository the images live in: the building repository's, passed by build-images.yml.
+ARG IMAGES=registry:3000/emobotics/ci-images
+FROM ${IMAGES}/esp-llvm:v3 AS esp-llvm
 
-FROM registry:3000/emobotics/ci-images/esp-base:v3
+FROM ${IMAGES}/esp-base:v3
 
 # The CoreS3's linker and the ELF tools (.forgejo/docker/esp-llvm/Dockerfile).
 COPY --from=esp-llvm /opt/esp-llvm /opt/esp-llvm
