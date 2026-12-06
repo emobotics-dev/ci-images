@@ -88,9 +88,11 @@ jobs:
             if [ "$status" = 200 ]; then
               # A tag the base already names is fixed; one this pull request introduces was
               # published from its branch by the manual run, and its directory may differ.
+              # A comment does not change the image; a parser directive (`# syntax=`) does,
+              # and it is the only kind of comment line with a `=` that counts as content.
               if [ "$GITHUB_EVENT_NAME" = pull_request ] && \
                  git show origin/base:.forgejo/workflows/build-images.yml | grep -qw -- "$name:$version" && \
-                 ! git diff --quiet origin/base HEAD -- ".forgejo/docker/$name"; then
+                 ! git diff --quiet -I '^# [^=]*$' origin/base HEAD -- ".forgejo/docker/$name"; then
                 echo "::error::.forgejo/docker/$name changed, but $ref is published: give it a new version"
                 exit 1
               fi
