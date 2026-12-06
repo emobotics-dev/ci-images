@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: 0BSD
 # Builds every image in images.list as ghcr.io/<owner>/ci-images/<name>:<version>, from
-# .forgejo/docker/<name>/Dockerfile, on GitHub's runners: the published repository builds its own
-# images, and whoever uses them depends on no Forgejo instance. The rules are those of
-# .forgejo/workflows/build-images.yml: a push to main (or a manual run on it) publishes what ghcr.io
-# lacks, other branches and pull requests build without publishing, a published tag is never
-# moved, and a pull request that changes a published image's directory needs a new version.
+# .forgejo/docker/<name>/Dockerfile: the published repository builds its own images, and whoever
+# uses them depends on no Forgejo instance. The rules are those of .forgejo/workflows/build-images.yml:
+# a push to main (or a manual run on it) publishes what ghcr.io lacks, other branches build without
+# publishing, and a published tag is never moved.
+#
+# On the self-hosted runners (group `rust`): a GitHub-hosted one has two cores for the LLVM build.
+# So no pull_request trigger: the repository is public, and a self-hosted runner must not run a
+# fork's code. Changes are reviewed on Forgejo, whose workflow checks them; GitHub gets main.
 #
 # One job, in dependency order: an image FROM another one built in the same run finds it in the
 # runner's local image store.
@@ -12,11 +15,6 @@ name: images
 
 on:
   push:
-    paths:
-      - .forgejo/docker/**
-      - .github/workflows/build-images.yml
-      - images.list
-  pull_request:
     paths:
       - .forgejo/docker/**
       - .github/workflows/build-images.yml
@@ -29,25 +27,18 @@ permissions:
 
 concurrency:
   group: images-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   build-push:
     name: Build & push
-    runs-on: ubuntu-24.04
-    # esp-llvm compiles lld and part of LLVM when its pin moves; 360 is GitHub's ceiling.
-    timeout-minutes: 360
+    runs-on:
+      group: rust
+      labels: [rust, esp32]
+    # esp-llvm compiles lld and part of LLVM when its pin moves.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Free disk space
-        # The toolchain layers and esp-llvm's build need more than the runner leaves free.
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          docker system prune -af > /dev/null
-          df -h /
 
       - name: Log in
         env:
@@ -56,8 +47,7 @@ jobs:
 
       - name: Build (and push) each image ghcr.io lacks
         env:
-          PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-          BASE_REF: ${{ github.base_ref }}
+          PUBLISH: ${{ github.ref == 'refs/heads/main' }}
         run: |
           set -eu
           repo=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
@@ -66,13 +56,6 @@ jobs:
             ref="$repo/$name:$version"
             if docker manifest inspect "$ref" > /dev/null 2>&1; then
               echo "== $ref: published"
-              # A comment does not change the image; a parser directive (`# syntax=`) does.
-              if [ "$GITHUB_EVENT_NAME" = pull_request ] && \
-                 git show "origin/$BASE_REF:images.list" | grep -qw -- "$name:$version" && \
-                 ! git diff --quiet -I '^# [^=]*$' "origin/$BASE_REF" HEAD -- ".forgejo/docker/$name"; then
-                echo "::error::.forgejo/docker/$name changed, but $ref is published: give it a new version"
-                exit 1
-              fi
               continue
             fi
             echo "== $ref: building"

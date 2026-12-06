@@ -13,7 +13,7 @@ so a toolchain move is one image change, not one per repo.
 
 The images live under the repository that builds them: a copy of this repository in another
 organisation builds and publishes its own, with no image from here.
-On GitHub, `.github/workflows/build-images.yml` builds them on GitHub's runners and publishes
+On GitHub, `.github/workflows/build-images.yml` builds them on the self-hosted runners and publishes
 `ghcr.io/emobotics-dev/ci-images/<name>:vN`, for users outside any Forgejo instance. Both
 workflows build the versions `images.list` names.
 
