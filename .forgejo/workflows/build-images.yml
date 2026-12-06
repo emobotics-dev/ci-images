@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # Builds every image of this repo, registry:3000/emobotics/ci-images/<name>:<version> from
 # .forgejo/docker/<name>/Dockerfile: esp-llvm (our ld.lld and ELF tools for the esp targets), esp-base
 # (what the toolchain images share), esp-ci-gcc (the GCC toolchain, for comparisons), esp-ci (CI) and

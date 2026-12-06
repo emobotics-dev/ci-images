@@ -37,3 +37,8 @@ one, and pushes the tags the registry lacks on `main`; a pull request builds wit
 manually on it (`workflow_dispatch`). `.forgejo/workflows/check-esp-ci.yml` then checks the
 pushed image from the inside: toolchain versions, both boards' C compilers and linker, rustfmt,
 coverage.
+
+## Licence
+
+0BSD (`LICENSE`): use it for anything, no conditions. The images bundle third-party tools
+under their own licences.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # esp-ci-gcc (registry:3000/emobotics/ci-images/esp-ci-gcc): esp-base plus Espressif's GCC and
 # GNU binutils, the other C toolchain. For measuring one toolchain against the other, never for
 # routine builds: a build runs in one image and so with one toolchain, and ESP_TOOLCHAIN=gcc

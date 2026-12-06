@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # Checks a pushed esp-ci image from the inside: what it promises its consumers, each by running
 # it, not by its presence. Run manually once build-images.yml has pushed the tag (a push of the
 # Dockerfile triggers both at once, and this one would find the old tag or none).

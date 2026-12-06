@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # Checks a pushed esp-ci-gcc image from the inside, as check-esp-ci.yml does esp-ci: the GCC
 # toolchain image says GCC, carries no LLVM C toolchain on PATH, and its GCC builds both boards.
 # Run manually once build-images.yml has pushed the tag.

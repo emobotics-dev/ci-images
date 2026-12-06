@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # esp-dev (registry:3000/emobotics/ci-images/esp-dev): esp-ci plus what developers need and CI
 # does not. Every repo's devcontainer copies its toolchain from here, so a developer builds with
 # exactly the toolchain CI builds with. Successor of oxicharge-dev v1.

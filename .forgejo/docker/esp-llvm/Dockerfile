@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # esp-llvm (registry:3000/emobotics/ci-images/esp-llvm): ld.lld and the ELF tools for the esp
 # targets, from the LLVM rustc's esp toolchain is built from, plus what that LLVM still lacks
 # for Xtensa. Holds nothing but /opt/esp-llvm; esp-ci copies it from here and puts its bin on

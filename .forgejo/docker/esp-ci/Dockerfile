@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # esp-ci (registry:3000/emobotics/ci-images/esp-ci): the CI image of every emobotics ESP repo,
 # both boards — CoreS3/Fire27 (Xtensa) and Korvo-1 (RISC-V). Built and pushed by
 # .forgejo/workflows/build-images.yml; checked from the inside by check-esp-ci.yml.
