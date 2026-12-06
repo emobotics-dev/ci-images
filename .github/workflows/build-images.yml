@@ -35,8 +35,9 @@ jobs:
     runs-on:
       group: rust
       labels: [rust, esp32]
-    # esp-llvm compiles lld and part of LLVM when its pin moves.
-    timeout-minutes: 240
+    # Every image from scratch, esp-llvm's LLVM included, took ~45 min (Forgejo runs 51 and 56:
+    # 20 + 24 min); a starved or hung job ends a third after that.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
