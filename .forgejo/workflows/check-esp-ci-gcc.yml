@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # Checks a pushed esp-ci-gcc image from the inside, as check-esp-ci.yml does esp-ci: the GCC
 # toolchain image says GCC, carries no LLVM C toolchain on PATH, and its GCC builds both boards.
 # Run manually once build-images.yml has pushed the tag.
@@ -16,7 +16,7 @@ jobs:
     name: Check esp-ci-gcc
     runs-on: docker
     container:
-      image: registry:3000/emobotics/ci-images/esp-ci-gcc:v3
+      image: registry:3000/${{ github.repository }}/esp-ci-gcc:v4
     defaults:
       run:
         shell: bash

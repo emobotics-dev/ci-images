@@ -1,9 +1,10 @@
-# SPDX-License-Identifier: BSD-3-Clause
-# Builds every image of this repo, registry:3000/emobotics/ci-images/<name>:<version> from
+# SPDX-License-Identifier: 0BSD
+# Builds every image of this repo, registry:3000/<owner>/ci-images/<name>:<version> from
 # .forgejo/docker/<name>/Dockerfile: esp-llvm (our ld.lld and ELF tools for the esp targets), esp-base
 # (what the toolchain images share), esp-ci-gcc (the GCC toolchain, for comparisons), esp-ci (CI) and
 # esp-dev (FROM esp-ci; devcontainers copy their toolchain from it). A push to `main` or a
 # manual run pushes what the registry lacks; a pull request builds without pushing.
+# The versions are in images.list, which the GitHub workflow (ghcr.io) builds from as well.
 #
 # Tagged by version, never `:latest`: the runners share one podman image store with
 # forcePull=false, so a mutable tag goes stale the moment a runner has pulled it once. A changed
@@ -26,15 +27,13 @@ on:
     paths:
       - .forgejo/docker/**
       - .forgejo/workflows/build-images.yml
+      - images.list
   pull_request:
     paths:
       - .forgejo/docker/**
       - .forgejo/workflows/build-images.yml
+      - images.list
   workflow_dispatch:
-
-env:
-  # name:version, in dependency order.
-  IMAGES: esp-llvm:v3 esp-base:v3 esp-ci:v8 esp-ci-gcc:v3 esp-dev:v8
 
 jobs:
   build-push:
@@ -61,38 +60,46 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          # A user who may push to the owner's packages; an organisation cannot log in itself.
+          REGISTRY_USER: ${{ vars.REGISTRY_USER || github.repository_owner }}
         run: |
           # The registry is plain HTTP, so --tls-verify=false on every call.
           echo "$REGISTRY_TOKEN" | buildah login --storage-driver vfs --tls-verify=false \
-            -u emobotics --password-stdin registry:3000
+            -u "$REGISTRY_USER" --password-stdin registry:3000
 
       - name: Build (and push) each image the registry lacks
         run: |
           set -eu
-          for image in $IMAGES; do
+          # The images live under the repository building them, so a copy in another
+          # organisation builds its own.
+          repo=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          for image in $(grep -v '^#' images.list); do
             name=${image%%:*}; version=${image#*:}
-            ref="registry:3000/emobotics/ci-images/$name:$version"
+            ref="registry:3000/$repo/$name:$version"
             # Asked of the registry over its API with an anonymous pull token: `buildah pull`
             # is satisfied by a local image, and `buildah manifest inspect` refuses a plain one.
-            token=$(curl -fsS "$GITHUB_SERVER_URL/v2/token?service=container_registry&scope=repository:emobotics/ci-images/$name:pull" \
+            token=$(curl -fsS "$GITHUB_SERVER_URL/v2/token?service=container_registry&scope=repository:$repo/$name:pull" \
               | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
             status=$(curl -s -o /dev/null -w '%{http_code}' -I -H "Authorization: Bearer $token" \
               -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json' \
-              "http://registry:3000/v2/emobotics/ci-images/$name/manifests/$version")
+              "http://registry:3000/v2/$repo/$name/manifests/$version")
             echo "== $ref: registry answers $status"
             if [ "$status" = 200 ]; then
               # A tag the base already names is fixed; one this pull request introduces was
               # published from its branch by the manual run, and its directory may differ.
+              # A comment does not change the image; a parser directive (`# syntax=`) does,
+              # and it is the only kind of comment line with a `=` that counts as content.
               if [ "$GITHUB_EVENT_NAME" = pull_request ] && \
-                 git show origin/base:.forgejo/workflows/build-images.yml | grep -qw -- "$name:$version" && \
-                 ! git diff --quiet origin/base HEAD -- ".forgejo/docker/$name"; then
+                 { git show origin/base:images.list 2>/dev/null; git show origin/base:.forgejo/workflows/build-images.yml; } | grep -qw -- "$name:$version" && \
+                 ! git diff --quiet -I '^# [^=]*$' origin/base HEAD -- ".forgejo/docker/$name"; then
                 echo "::error::.forgejo/docker/$name changed, but $ref is published: give it a new version"
                 exit 1
               fi
               echo "published; nothing to build"
               continue
             fi
-            buildah bud --storage-driver vfs --tls-verify=false -t "$ref" ".forgejo/docker/$name"
+            buildah bud --storage-driver vfs --tls-verify=false --build-arg IMAGES="registry:3000/$repo" \
+              -t "$ref" ".forgejo/docker/$name"
             if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
               buildah push --storage-driver vfs --tls-verify=false "$ref" "docker://$ref"
             fi

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: 0BSD
 # esp-base (registry:3000/emobotics/ci-images/esp-base): everything the toolchain images share,
 # with no C toolchain of its own. esp-ci (LLVM: esp-clang, esp-llvm's ld.lld) and esp-ci-gcc
 # (Espressif's GCC and GNU binutils) are each this plus exactly one, and say which through

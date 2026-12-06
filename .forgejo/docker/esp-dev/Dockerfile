@@ -1,17 +1,20 @@
-# SPDX-License-Identifier: BSD-3-Clause
-# esp-dev (registry:3000/emobotics/ci-images/esp-dev): esp-ci plus what developers need and CI
+# SPDX-License-Identifier: 0BSD
+# esp-dev (registry:3000/<owner>/ci-images/esp-dev): esp-ci plus what developers need and CI
 # does not. Every repo's devcontainer copies its toolchain from here, so a developer builds with
 # exactly the toolchain CI builds with. Successor of oxicharge-dev v1.
 #
 # Added on top of esp-ci: the flashing tools, ESP-IDF (for the ESP32-S31 Wi-Fi archives
 # Espressif ships no prebuilt of, the S3's QIO bootloader, and the Xtensa JTAG pair: openocd
 # and gdb), the host llvm-tools, and /opt/esp-env.sh, the environment resolved to real paths.
+# v9: FROM esp-ci v9, from the building repository's registry path (IMAGES), unchanged.
 # v8: FROM esp-ci v8 (esp-base v3); /opt/esp-env.sh puts /opt/go/bin on PATH.
 # v7: FROM esp-ci v7, whose lld extends CALL8 with thunks; like it, no CARGO_TARGET_*_RUSTFLAGS.
 # v6: FROM esp-ci v6; /opt/esp-env.sh takes MIRI_SYSROOT from the image instead of a copy of it.
 # v5: FROM esp-ci v5, the LLVM toolchain image; ESP-IDF's own GCC (under /opt/esp/tools, for the
 # S31 Wi-Fi archives) stays off PATH, reached only through `idf`, so ESP_TOOLCHAIN=llvm holds.
-FROM registry:3000/emobotics/ci-images/esp-ci:v8
+# The registry repository the images live in: the building repository's, passed by build-images.yml.
+ARG IMAGES=registry:3000/emobotics/ci-images
+FROM ${IMAGES}/esp-ci:v9
 
 ENV DEBIAN_FRONTEND=noninteractive
 
