@@ -103,7 +103,7 @@ jobs:
           d=$(mktemp -d) && cd "$d" && cargo +nightly new -q --lib m && cd m
           printf '#[test]\nfn t() { let v = vec![1u8, 2]; let p = v.as_ptr(); assert_eq!(unsafe { *p.add(1) }, 2); }\n' >> src/lib.rs
           r=$(cargo +nightly miri test 2>&1); echo "$r"; grep -q 'test result: ok' <<<"$r"
-          n=$(node --version); echo "$n"; grep -q '^v22\.' <<<"$n"
+          n=$(node --version); echo "$n"; grep -q '^v24\.' <<<"$n"
           pkg-config --exists sdl2
           python3 -c 'import ocpp, websockets, png, lz4, zeroconf'
           openssl version
