@@ -96,7 +96,7 @@ ENV LIBCLANG_PATH="/opt/esp-clang/lib"
 # toolchain's own sysroot bin dir, where `cargo llvm-cov` looks, and as the system-wide
 # unversioned names, so a bare `llvm-cov --version` gives the same answer.
 RUN apt-get update -q && \
-    apt-get install -y --no-install-recommends lsb-release software-properties-common gnupg wget && \
+    apt-get install -y --no-install-recommends lsb-release gnupg wget && \
     curl -fsSL https://apt.llvm.org/llvm.sh | bash -s -- 23 && \
     apt-get install -y --no-install-recommends llvm-23 && \
     rm -rf /var/lib/apt/lists/* && \
