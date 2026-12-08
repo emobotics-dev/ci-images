@@ -6,7 +6,7 @@
 #
 # Holds: the `esp` Rust toolchain 1.100.0.0 with esp-clang's libclang (bindgen parses headers
 # with it in both images; its clang is not on PATH), the host build deps, the OCPP oracle,
-# Node 22, coverage matched to the esp rustc's LLVM, and Miri. Split from esp-ci v4, which held
+# Node 24, coverage matched to the esp rustc's LLVM, and Miri. Split from esp-ci v4, which held
 # all of this together with the LLVM toolchain.
 #
 # v3: what CI jobs installed at run time is baked in (conventions/containers.md §1): openssl
@@ -14,8 +14,11 @@
 # discovery oracle and its ESP32-S31 probe under QEMU), and Go (the eebus-go oracle), under /opt
 # so a devcontainer copies it. Coverage works where only /opt/rustup is copied: libLLVM sits in
 # the esp toolchain's lib, and llvm-cov and llvm-profdata find it there.
+#
+# v4: Debian trixie, the current stable release (bookworm was one behind); Go 1.27, Node 24,
+# ocpp 2.2.0 and websockets 17.4, the versions oxicharge's rig runs.
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -39,11 +42,11 @@ RUN apt-get update -q && \
 # The OCPP 2.0.1 oracle (mobilityhouse `ocpp`) that oxicharge-ocpp's tests and oxicharge's
 # rig scripts check the station against.
 RUN pip3 install --break-system-packages --no-cache-dir \
-        ocpp==2.1.0 \
-        websockets==17.3
+        ocpp==2.2.0 \
+        websockets==17.4
 
-# Node 22 — bookworm's apt only carries 18.x, below actions/checkout@v4's node20+ floor.
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+# Node 24, the current LTS; Debian's apt carries an older line.
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     apt-get install -y --no-install-recommends nodejs && \
     rm -rf /var/lib/apt/lists/*
 
@@ -112,8 +115,8 @@ RUN apt-get update -q && \
 
 # Go for oxicharge-eebus' eebus-go oracle, pinned by version and checksum; under /opt, so a
 # devcontainer copies it with the rest of the toolchain.
-ARG GO_VERSION=1.24.4
-ARG GO_SHA256=77e5da33bb72aeaef1ba4418b6fe511bc4d041873cbf82e5aa6318740df98717
+ARG GO_VERSION=1.27.4
+ARG GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tgz && \
     echo "$GO_SHA256  /tmp/go.tgz" | sha256sum -c - && \
     tar -C /opt -xzf /tmp/go.tgz && rm /tmp/go.tgz && \

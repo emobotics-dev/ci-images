@@ -9,12 +9,13 @@
 # the GCC of esp-ci v1 and of the esp 1.99 images), pinned by version and checksum instead of
 # chosen by espup. xtensa-esp-elf carries the per-chip drivers (xtensa-esp32s3-elf-gcc, ...).
 
+# v5: esp-base v4, on Debian trixie.
 # v4: esp-base from the building repository's registry path (IMAGES), unchanged.
 # v3: esp-base v3: the CI jobs' tools baked in, Go, coverage that survives a copy of /opt/rustup.
 # v2: esp-base v2, whose MIRI_SYSROOT names the sysroot Miri actually reads.
 # The registry repository the images live in: the building repository's, passed by build-images.yml.
 ARG IMAGES=registry:3000/emobotics/ci-images
-FROM ${IMAGES}/esp-base:v3
+FROM ${IMAGES}/esp-base:v4
 
 ARG GCC_RELEASE=esp-16.1.0_20260609
 ARG GCC_VERSION=16.1.0_20260609

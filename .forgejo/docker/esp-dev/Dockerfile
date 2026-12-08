@@ -6,6 +6,7 @@
 # Added on top of esp-ci: the flashing tools, ESP-IDF (for the ESP32-S31 Wi-Fi archives
 # Espressif ships no prebuilt of, the S3's QIO bootloader, and the Xtensa JTAG pair: openocd
 # and gdb), the host llvm-tools, and /opt/esp-env.sh, the environment resolved to real paths.
+# v10: FROM esp-ci v10, on Debian trixie; espflash 4.7.0.
 # v9: FROM esp-ci v9, from the building repository's registry path (IMAGES), unchanged.
 # v8: FROM esp-ci v8 (esp-base v3); /opt/esp-env.sh puts /opt/go/bin on PATH.
 # v7: FROM esp-ci v7, whose lld extends CALL8 with thunks; like it, no CARGO_TARGET_*_RUSTFLAGS.
@@ -14,13 +15,13 @@
 # S31 Wi-Fi archives) stays off PATH, reached only through `idf`, so ESP_TOOLCHAIN=llvm holds.
 # The registry repository the images live in: the building repository's, passed by build-images.yml.
 ARG IMAGES=registry:3000/emobotics/ci-images
-FROM ${IMAGES}/esp-ci:v9
+FROM ${IMAGES}/esp-ci:v10
 
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Prebuilt releases: compiling probe-rs-tools from source took longer than all the rest of a
 # devcontainer together.
-ARG ESPFLASH_VERSION=4.6.0
+ARG ESPFLASH_VERSION=4.7.0
 ARG PROBE_RS_VERSION=0.32.0
 RUN set -e; t=$(mktemp -d); cd "$t"; \
     curl -fsSL -o espflash.zip "https://github.com/esp-rs/espflash/releases/download/v${ESPFLASH_VERSION}/espflash-x86_64-unknown-linux-gnu.zip"; \

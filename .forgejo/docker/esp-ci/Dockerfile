@@ -15,6 +15,7 @@
 #
 # v3: esp-llvm replaces esp-lld, adding the ELF tools that decode Xtensa's far L32R literals.
 # v4: esp-llvm v2, whose llvm-objdump stays in step through GCC-built Xtensa code.
+# v10: esp-llvm v4 and esp-base v4, on Debian trixie.
 # v9: the base images come from the building repository's registry path (IMAGES), unchanged.
 # v8: esp-base v3: the CI jobs' tools baked in, Go, coverage that survives a copy of /opt/rustup.
 # v6: esp-base v2, whose MIRI_SYSROOT names the sysroot Miri actually reads.
@@ -25,9 +26,9 @@
 
 # The registry repository the images live in: the building repository's, passed by build-images.yml.
 ARG IMAGES=registry:3000/emobotics/ci-images
-FROM ${IMAGES}/esp-llvm:v3 AS esp-llvm
+FROM ${IMAGES}/esp-llvm:v4 AS esp-llvm
 
-FROM ${IMAGES}/esp-base:v3
+FROM ${IMAGES}/esp-base:v4
 
 # The CoreS3's linker and the ELF tools (.forgejo/docker/esp-llvm/Dockerfile).
 COPY --from=esp-llvm /opt/esp-llvm /opt/esp-llvm
