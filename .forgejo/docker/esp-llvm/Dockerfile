@@ -30,7 +30,7 @@
 # stays in step past what it does not know; and llvm-objdump reads .xt.prop. Once a rustc esp
 # release carries them, rust-lld and esp-clang's tools serve and this image goes.
 
-FROM debian:bookworm-slim AS build
+FROM debian:trixie-slim AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -q && \

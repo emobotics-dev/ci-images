@@ -2,8 +2,8 @@
 # name:version of every image, in dependency order. Both build workflows read this list:
 # .forgejo/workflows/build-images.yml (registry:3000/<owner>/ci-images) and
 # .github/workflows/build-images.yml (ghcr.io/<owner>/ci-images).
-esp-llvm:v3
-esp-base:v3
-esp-ci:v9
-esp-ci-gcc:v4
-esp-dev:v9
+esp-llvm:v4
+esp-base:v4
+esp-ci:v10
+esp-ci-gcc:v5
+esp-dev:v10

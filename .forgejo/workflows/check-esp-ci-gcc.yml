@@ -16,7 +16,7 @@ jobs:
     name: Check esp-ci-gcc
     runs-on: docker
     container:
-      image: registry:3000/${{ github.repository }}/esp-ci-gcc:v4
+      image: registry:3000/${{ github.repository }}/esp-ci-gcc:v5
     defaults:
       run:
         shell: bash
