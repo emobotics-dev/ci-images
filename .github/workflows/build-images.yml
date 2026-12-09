@@ -74,7 +74,9 @@ jobs:
         run: |
           set -eu
           repo=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
-          for image in $(grep -v '^#' images.list); do
+          images=$(grep -v '^#' images.list)
+          for image in $images; do
+            images=${images#*"$image"}
             name=${image%%:*}; version=${image#*:}
             ref="ghcr.io/$repo/$name:$version"
             # Asked with the job's own credentials: a package starts private, and an anonymous
@@ -99,4 +101,16 @@ jobs:
             if [ "$PUBLISH" = true ]; then
               buildah push --storage-driver vfs "$ref" "docker://$ref"
             fi
+            # vfs stores every layer as a full copy, and a full set outgrew the runner's disk:
+            # keep only what a later image builds FROM, and drop the build stages.
+            needed=$(for i in $images; do
+              sed -n 's|^FROM .*}/\([a-z0-9-]*:v[0-9]*\).*|\1|p' ".forgejo/docker/${i%%:*}/Dockerfile"; done)
+            for have in $(buildah images --storage-driver vfs --format '{{.Name}}:{{.Tag}}' \
+                | grep "^ghcr.io/$repo/"); do
+              case " $(echo $needed) " in
+                *" ${have##*/} "*) ;;
+                *) buildah rmi --storage-driver vfs "$have" ;;
+              esac
+            done
+            buildah rmi --storage-driver vfs --prune
           done
