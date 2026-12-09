@@ -9,8 +9,8 @@
 # So no pull_request trigger: the repository is public, and a self-hosted runner must not run a
 # fork's code. Changes are reviewed on Forgejo, whose workflow checks them; GitHub gets main.
 #
-# Everything happens inside the job's container, with buildah as on Forgejo: the login, the layers
-# and the build cache go with it, and the runner's host and user keep no state from the job.
+# Everything happens inside the job's container, with buildah as on Forgejo: the login goes with
+# it; the layers stay in the runner's work directory for the step only, the host keeps no state.
 # One job, in dependency order: an image FROM another one built in the same run finds it in the
 # container's image store.
 name: images
@@ -73,6 +73,13 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
+          # The store on the runner's work disk, not in the job container's layer under docker's
+          # data root (/, for no user process). Emptied before and after: a killed job leaves
+          # root-owned layers the runner's user cannot remove.
+          store="$RUNNER_TEMP/containers"
+          rm -rf "$store"; trap 'rm -rf "$store"' EXIT
+          mkdir -p "$store/tmp"; export TMPDIR="$store/tmp"
+          b() { buildah --root "$store/root" --runroot "$store/run" --storage-driver vfs "$@"; }
           repo=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
           images=$(grep -v '^#' images.list)
           for image in $images; do
@@ -95,22 +102,22 @@ jobs:
               404) ;;
               *) echo "::error::ghcr.io answered $status for $ref: neither published nor missing"; exit 1 ;;
             esac
-            buildah bud --storage-driver vfs --build-arg IMAGES="ghcr.io/$repo" \
+            b bud --build-arg IMAGES="ghcr.io/$repo" \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               -t "$ref" ".forgejo/docker/$name"
             if [ "$PUBLISH" = true ]; then
-              buildah push --storage-driver vfs "$ref" "docker://$ref"
+              b push "$ref" "docker://$ref"
             fi
             # vfs stores every layer as a full copy, and a full set outgrew the runner's disk:
             # keep only what a later image builds FROM, and drop the build stages.
             needed=$(for i in $images; do
               sed -n 's|^FROM .*}/\([a-z0-9-]*:v[0-9]*\).*|\1|p' ".forgejo/docker/${i%%:*}/Dockerfile"; done)
-            for have in $(buildah images --storage-driver vfs --format '{{.Name}}:{{.Tag}}' \
+            for have in $(b images --format '{{.Name}}:{{.Tag}}' \
                 | grep "^ghcr.io/$repo/"); do
               case " $(echo $needed) " in
                 *" ${have##*/} "*) ;;
-                *) buildah rmi --storage-driver vfs "$have" ;;
+                *) b rmi "$have" ;;
               esac
             done
-            buildah rmi --storage-driver vfs --prune
+            b rmi --prune
           done
