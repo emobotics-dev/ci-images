@@ -108,4 +108,4 @@ jobs:
           python3 -c 'import ocpp, websockets, png, lz4, zeroconf'
           openssl version
           qemu-system-riscv32 --version
-          g=$(go version); echo "$g"; grep -q '^go version go1\.24\.4 ' <<<"$g"
+          g=$(go version); echo "$g"; grep -q '^go version go1\.27\.4 ' <<<"$g"
